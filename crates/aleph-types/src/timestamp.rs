@@ -36,6 +36,12 @@ impl Timestamp {
         Self::from(Utc::now())
     }
 
+    /// Returns the timestamp as a floating-point value.
+    #[inline]
+    pub fn as_f64(&self) -> f64 {
+        self.0
+    }
+
     pub fn to_datetime(&self) -> Result<DateTime<Utc>, TimestampError> {
         let secs = self.0.floor() as i64;
         let nsecs = ((self.0.fract() * 1_000_000_000.0).round() as u32).min(999_999_999);

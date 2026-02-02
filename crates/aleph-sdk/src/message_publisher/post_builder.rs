@@ -10,6 +10,23 @@ use aleph_types::message::{
 use aleph_types::timestamp::Timestamp;
 use serde::Serialize;
 
+/// Represents the item_content structure for POST messages.
+///
+/// Field order is significant for hash calculation and must match the Aleph network format.
+/// The order is: type, address, content, time, ref (for amend posts)
+#[derive(Serialize)]
+struct PostItemContent {
+    #[serde(rename = "type")]
+    post_type: String,
+    address: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    content: Option<serde_json::Value>,
+    time: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "ref")]
+    reference: Option<String>,
+}
+
 /// Builder for creating and publishing post messages to the Aleph network.
 ///
 /// Use this builder to construct a post message with optional fields like
@@ -230,31 +247,26 @@ where
         &self,
         built: BuiltMessage<PostContent>,
     ) -> Result<HashedMessage<PostContent>, PublishError> {
-        // Build the complete item_content JSON string
-        // IMPORTANT: Field order matters! Must match exact order from TS SDK
-        let content_json = match &built.content.post_type {
-            aleph_types::message::PostType::Amend { reference } => {
-                // For amend posts: type, address, content, time, ref
-                // The type is "amend" for amend posts
-                format!(
-                    r#"{{"type":"amend","address":"{}","content":{},"time":{},"ref":"{}"}}"#,
-                    built.sender,
-                    serde_json::to_string(&built.content.content)?,
-                    serde_json::to_string(&built.time)?,
-                    reference
-                )
-            }
-            aleph_types::message::PostType::Other { post_type } => {
-                // For regular posts: type, address, content, time
-                format!(
-                    r#"{{"type":"{}","address":"{}","content":{},"time":{}}}"#,
-                    post_type,
-                    built.sender,
-                    serde_json::to_string(&built.content.content)?,
-                    serde_json::to_string(&built.time)?
-                )
-            }
+        // Build the item_content structure
+        let item_content = match &built.content.post_type {
+            PostType::Amend { reference } => PostItemContent {
+                post_type: "amend".to_string(),
+                address: built.sender.to_string(),
+                content: built.content.content.clone(),
+                time: built.time.as_f64(),
+                reference: Some(reference.clone()),
+            },
+            PostType::Other { post_type } => PostItemContent {
+                post_type: post_type.clone(),
+                address: built.sender.to_string(),
+                content: built.content.content.clone(),
+                time: built.time.as_f64(),
+                reference: None,
+            },
         };
+
+        // Serialize to JSON using serde (handles escaping, formatting automatically)
+        let content_json = serde_json::to_string(&item_content)?;
         let content_bytes = content_json.as_bytes();
 
         // Validate size for inline storage (max 50KB)

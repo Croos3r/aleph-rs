@@ -74,7 +74,7 @@ pub(super) async fn broadcast_message(
             item_hash: signed.item_hash.to_string(),
             item_type: "inline".to_string(),
             item_content: signed.item_content.clone(),
-            time: extract_timestamp_value(&signed.time),
+            time: signed.time.as_f64(),
             channel: signed.channel.as_ref().map(|c| c.to_string()),
             signature: signed.signature.to_string(),
         },
@@ -163,13 +163,4 @@ pub(super) async fn broadcast_message(
             )))
         }
     }
-}
-
-/// Extracts the raw f64 value from a Timestamp.
-///
-/// This is a helper to get the timestamp value for serialization.
-fn extract_timestamp_value(timestamp: &aleph_types::timestamp::Timestamp) -> f64 {
-    // We need to serialize and deserialize to extract the value
-    // This is a bit hacky but works with the current Timestamp API
-    serde_json::from_value(serde_json::to_value(timestamp).unwrap()).unwrap()
 }
