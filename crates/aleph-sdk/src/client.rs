@@ -58,6 +58,38 @@ pub enum MessageError {
     WebsocketMessage(String),
 }
 
+/// Errors that can occur when publishing messages to the Aleph network.
+#[derive(thiserror::Error, Debug)]
+pub enum PublishError {
+    /// Message validation failed before sending.
+    #[error("Message validation failed: {0}")]
+    ValidationError(String),
+
+    /// Content is too large for inline storage.
+    #[error("Content too large for inline storage: {0} bytes (max 50000)")]
+    ContentTooLarge(usize),
+
+    /// Failed to broadcast the message to the network.
+    #[error("Failed to broadcast message: {0}")]
+    BroadcastError(String),
+
+    /// HTTP request error.
+    #[error(transparent)]
+    HttpError(#[from] reqwest::Error),
+
+    /// Account/signing error.
+    #[error(transparent)]
+    AccountError(#[from] aleph_account::AccountError),
+
+    /// JSON serialization error.
+    #[error("Failed to serialize content: {0}")]
+    SerializationError(#[from] serde_json::Error),
+
+    /// URL parse error.
+    #[error("Failed to parse URL: {0}")]
+    UrlError(#[from] url::ParseError),
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RemovalReason {
@@ -333,6 +365,16 @@ impl AlephClient {
             ccn_url,
         }
     }
+
+    /// Returns a reference to the HTTP client used for requests.
+    pub(crate) fn get_http_client(&self) -> &reqwest::Client {
+        &self.http_client
+    }
+
+    /// Returns a reference to the CCN URL.
+    pub(crate) fn get_ccn_url(&self) -> &Url {
+        &self.ccn_url
+    }
 }
 
 impl AlephMessageClient for AlephClient {
@@ -545,6 +587,57 @@ impl AlephAggregateClient for AlephClient {
         let aggregate_response: AggregateResponse<T> = response.json().await?;
 
         Ok(aggregate_response.data)
+    }
+}
+
+/// Trait for publishing messages to the Aleph network.
+///
+/// This trait provides methods for creating and publishing different types of
+/// messages (posts, aggregates, stores, etc.) to the Aleph network.
+pub trait AlephMessagePublisher {
+    /// Creates a new post message builder.
+    ///
+    /// # Arguments
+    ///
+    /// * `account` - The account that will sign the message
+    ///
+    /// # Returns
+    ///
+    /// A `PostBuilder` that can be used to configure and send the post.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// use aleph_sdk::{AlephClient, AlephMessagePublisher};
+    /// use aleph_account::EthereumAccount;
+    /// use url::Url;
+    ///
+    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+    /// let client = AlephClient::new(Url::parse("https://api2.aleph.im")?);
+    /// let account = EthereumAccount::from_private_key("0x...")?;
+    ///
+    /// let message = client
+    ///     .post(&account)
+    ///     .post_type("my-type")
+    ///     .content(serde_json::json!({"hello": "world"}))
+    ///     .send()
+    ///     .await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    fn post<'a, T, A>(&'a self, account: &'a A) -> crate::message_publisher::PostBuilder<'a, T, A>
+    where
+        T: serde::Serialize,
+        A: aleph_account::Account;
+}
+
+impl AlephMessagePublisher for AlephClient {
+    fn post<'a, T, A>(&'a self, account: &'a A) -> crate::message_publisher::PostBuilder<'a, T, A>
+    where
+        T: serde::Serialize,
+        A: aleph_account::Account,
+    {
+        crate::message_publisher::PostBuilder::new(self, account)
     }
 }
 

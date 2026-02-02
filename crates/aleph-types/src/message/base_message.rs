@@ -12,6 +12,18 @@ use serde::de::{self, Deserializer};
 use serde::{Deserialize, Serialize};
 use std::fmt::Formatter;
 
+/// Where to store the content of a message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ItemType {
+    /// Content is stored inline in the message (max ~50KB).
+    Inline,
+    /// Content is stored on Aleph's storage network.
+    Storage,
+    /// Content is stored on IPFS.
+    Ipfs,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum MessageType {

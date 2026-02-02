@@ -1,5 +1,6 @@
 mod aggregate;
 mod base_message;
+pub mod builder;
 pub mod execution;
 mod forget;
 mod instance;
@@ -8,9 +9,10 @@ mod program;
 mod store;
 
 pub use aggregate::AggregateContent;
-pub use base_message::{ContentSource, Message, MessageContentEnum, MessageStatus, MessageType};
+pub use base_message::{ContentSource, ItemType, Message, MessageContentEnum, MessageStatus, MessageType};
+pub use builder::{BuiltMessage, HashedMessage, SignedMessage};
 pub use forget::ForgetContent;
 pub use instance::InstanceContent;
-pub use post::PostContent;
+pub use post::{PostContent, PostType};
 pub use program::ProgramContent;
 pub use store::{FileRef, RawFileRef, StoreContent};

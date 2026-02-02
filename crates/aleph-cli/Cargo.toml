@@ -8,6 +8,7 @@ repository = "https://github.com/aleph-im/aleph-rs"
 homepage = "https://github.com/aleph-im/aleph-rs"
 
 [dependencies]
+aleph-account = { workspace = true }
 aleph-sdk = { workspace = true }
 aleph-types = { workspace = true }
 anyhow = { workspace = true }

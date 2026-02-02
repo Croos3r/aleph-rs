@@ -1,12 +1,14 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/aleph-account",
     "crates/aleph-cli",
     "crates/aleph-sdk",
     "crates/aleph-types",
 ]
 
 [workspace.dependencies]
+aleph-account = { path = "crates/aleph-account", version = "0.5.0" }
 aleph-sdk = { path = "crates/aleph-sdk", version = "0.5.0" }
 aleph-types = { path = "crates/aleph-types", version = "0.5.0" }
 anyhow = { version = "1.0.100" }

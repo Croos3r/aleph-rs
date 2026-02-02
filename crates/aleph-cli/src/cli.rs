@@ -24,12 +24,38 @@ pub enum MessageCommand {
     // Boxing because of a large enum variant.
     /// List messages (with filters).
     List(Box<MessageFilterCli>),
+    /// Create a new post message
+    #[command(name = "create-post")]
+    CreatePost(CreatePostArgs),
 }
 
 #[derive(Args)]
 pub struct GetMessageArgs {
     /// The item hash of the message to fetch.
     pub item_hash: ItemHash,
+}
+
+#[derive(Args)]
+pub struct CreatePostArgs {
+    /// Ethereum private key
+    #[arg(long)]
+    pub private_key: String,
+
+    /// Post type identifier
+    #[arg(long)]
+    pub post_type: String,
+
+    /// Content as JSON string
+    #[arg(long)]
+    pub content: String,
+
+    /// Optional channel name
+    #[arg(long)]
+    pub channel: Option<String>,
+
+    /// Optional reference hash (for amend posts)
+    #[arg(long = "ref")]
+    pub ref_hash: Option<String>,
 }
 
 use aleph_sdk::client::{MessageFilter, SortBy, SortOrder};

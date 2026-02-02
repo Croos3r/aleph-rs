@@ -31,6 +31,11 @@ impl From<DateTime<Utc>> for Timestamp {
 }
 
 impl Timestamp {
+    /// Creates a new timestamp representing the current time.
+    pub fn now() -> Self {
+        Self::from(Utc::now())
+    }
+
     pub fn to_datetime(&self) -> Result<DateTime<Utc>, TimestampError> {
         let secs = self.0.floor() as i64;
         let nsecs = ((self.0.fract() * 1_000_000_000.0).round() as u32).min(999_999_999);
