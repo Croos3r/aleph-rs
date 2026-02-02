@@ -2,6 +2,7 @@ use crate::account::{Account, Address, Chain, Signature};
 use crate::error::AccountError;
 use async_trait::async_trait;
 use ethers::core::k256::ecdsa::SigningKey;
+use ethers::core::utils::to_checksum;
 use ethers::signers::{LocalWallet, Signer};
 use ethers::types::H160;
 
@@ -53,9 +54,9 @@ impl EthereumAccount {
         // Create wallet
         let wallet = LocalWallet::from(signing_key);
 
-        // Get address
+        // Get address (EIP-55 checksummed format for compatibility with TS SDK)
         let eth_address: H160 = wallet.address();
-        let address = Address::from(format!("{:?}", eth_address));
+        let address = Address::from(to_checksum(&eth_address, None));
 
         Ok(Self { wallet, address })
     }
@@ -72,7 +73,7 @@ impl EthereumAccount {
     pub fn new_random() -> Self {
         let wallet = LocalWallet::new(&mut rand::thread_rng());
         let eth_address: H160 = wallet.address();
-        let address = Address::from(format!("{:?}", eth_address));
+        let address = Address::from(to_checksum(&eth_address, None));
 
         Self { wallet, address }
     }

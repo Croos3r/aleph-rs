@@ -170,13 +170,16 @@ where
     /// Stage 1: Build the message structure.
     fn build(&self) -> Result<BuiltMessage<PostContent>, PublishError> {
         // Validate required fields
-        let post_type = self.post_type.as_ref().ok_or_else(|| {
-            PublishError::ValidationError("post_type is required".to_string())
-        })?;
-
         let content = self.content.as_ref().ok_or_else(|| {
             PublishError::ValidationError("content is required".to_string())
         })?;
+
+        // post_type is required only for regular posts (not amend posts)
+        if self.ref_hash.is_none() && self.post_type.is_none() {
+            return Err(PublishError::ValidationError(
+                "post_type is required".to_string(),
+            ));
+        }
 
         // Determine the address (use custom address if provided, otherwise use account address)
         let sender = self.address.clone().unwrap_or_else(|| {
@@ -196,10 +199,10 @@ where
                 content: Some(serde_json::to_value(content)?),
             }
         } else {
-            // This is a regular post
+            // This is a regular post - post_type is validated above
             PostContent {
                 post_type: PostType::Other {
-                    post_type: post_type.clone(),
+                    post_type: self.post_type.clone().unwrap(),
                 },
                 content: Some(serde_json::to_value(content)?),
             }
@@ -228,12 +231,13 @@ where
         built: BuiltMessage<PostContent>,
     ) -> Result<HashedMessage<PostContent>, PublishError> {
         // Build the complete item_content JSON string
-        // IMPORTANT: Field order matters! Must match exact order from fixture
+        // IMPORTANT: Field order matters! Must match exact order from TS SDK
         let content_json = match &built.content.post_type {
             aleph_types::message::PostType::Amend { reference } => {
-                // For amend posts: address, content, time, ref
+                // For amend posts: type, address, content, time, ref
+                // The type is "amend" for amend posts
                 format!(
-                    r#"{{"address":"{}","content":{},"time":{},"ref":"{}"}}"#,
+                    r#"{{"type":"amend","address":"{}","content":{},"time":{},"ref":"{}"}}"#,
                     built.sender,
                     serde_json::to_string(&built.content.content)?,
                     serde_json::to_string(&built.time)?,

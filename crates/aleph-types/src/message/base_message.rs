@@ -93,7 +93,7 @@ pub struct MessageContent {
     pub address: Address,
     pub time: Timestamp,
     #[serde(flatten)]
-    content: MessageContentEnum,
+    pub content: MessageContentEnum,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

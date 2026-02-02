@@ -1,5 +1,7 @@
 use crate::client::{AlephClient, PublishError};
-use aleph_types::message::{Message, PostContent, SignedMessage};
+use aleph_types::message::{
+    ContentSource, Message, MessageContent, MessageContentEnum, PostContent, SignedMessage,
+};
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 
@@ -29,9 +31,15 @@ struct BroadcastMessage {
 #[derive(Debug, Deserialize)]
 struct BroadcastResponse {
     message: Option<Message>,
-    #[allow(dead_code)]
     message_status: Option<String>,
+    publication_status: Option<PublicationStatus>,
     error: Option<String>,
+}
+
+/// Publication status from the broadcast API.
+#[derive(Debug, Deserialize)]
+struct PublicationStatus {
+    status: String,
 }
 
 /// Broadcasts a signed message to the Aleph network.
@@ -65,7 +73,7 @@ pub(super) async fn broadcast_message(
             message_type: "POST".to_string(),
             item_hash: signed.item_hash.to_string(),
             item_type: "inline".to_string(),
-            item_content: signed.item_content,
+            item_content: signed.item_content.clone(),
             time: extract_timestamp_value(&signed.time),
             channel: signed.channel.as_ref().map(|c| c.to_string()),
             signature: signed.signature.to_string(),
@@ -87,12 +95,53 @@ pub(super) async fn broadcast_message(
 
     match status {
         StatusCode::OK | StatusCode::ACCEPTED => {
-            let broadcast_response: BroadcastResponse = response.json().await?;
+            let response_text = response.text().await?;
+            let broadcast_response: BroadcastResponse = serde_json::from_str(&response_text)?;
+
+            // Check if message was processed or pending (success cases)
+            let is_success = matches!(
+                broadcast_response.message_status.as_deref(),
+                Some("processed") | Some("pending")
+            ) || matches!(
+                broadcast_response.publication_status.as_ref().map(|s| s.status.as_str()),
+                Some("success")
+            );
 
             if let Some(message) = broadcast_response.message {
                 Ok(message)
+            } else if is_success {
+                // Message was accepted but no message object returned
+                // Construct a Message from the signed data
+                let content_source = match &signed.item_content {
+                    Some(item_content) => ContentSource::Inline {
+                        item_content: item_content.clone(),
+                    },
+                    None => ContentSource::Storage,
+                };
+
+                // Get the address from the PostContent
+                let address = signed.sender.clone();
+
+                Ok(Message {
+                    chain: signed.chain.clone(),
+                    sender: signed.sender.clone(),
+                    signature: signed.signature.clone(),
+                    content_source,
+                    item_hash: signed.item_hash.clone(),
+                    confirmations: vec![],
+                    time: signed.time.clone(),
+                    channel: signed.channel.clone(),
+                    message_type: signed.message_type.clone(),
+                    content: MessageContent {
+                        address,
+                        time: signed.time.clone(),
+                        content: MessageContentEnum::Post(signed.content.clone()),
+                    },
+                })
             } else if let Some(error) = broadcast_response.error {
                 Err(PublishError::BroadcastError(error))
+            } else if broadcast_response.message_status == Some("rejected".to_string()) {
+                Err(PublishError::BroadcastError("Message was rejected".to_string()))
             } else {
                 Err(PublishError::BroadcastError(
                     "No message returned from API".to_string(),

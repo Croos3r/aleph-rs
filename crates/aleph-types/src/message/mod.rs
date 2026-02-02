@@ -9,7 +9,7 @@ mod program;
 mod store;
 
 pub use aggregate::AggregateContent;
-pub use base_message::{ContentSource, ItemType, Message, MessageContentEnum, MessageStatus, MessageType};
+pub use base_message::{ContentSource, ItemType, Message, MessageContent, MessageContentEnum, MessageStatus, MessageType};
 pub use builder::{BuiltMessage, HashedMessage, SignedMessage};
 pub use forget::ForgetContent;
 pub use instance::InstanceContent;
